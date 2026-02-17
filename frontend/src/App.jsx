@@ -3,8 +3,10 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { supabase } from './supabaseClient';
 import Auth from './auth_components/Auth.jsx';
+import { useLanguage } from './LanguageContext';
 
 function App() {
+  const { t, language, setLanguage } = useLanguage();
   const [session, setSession] = useState(null);
 
   useEffect(() => {
@@ -87,7 +89,7 @@ function App() {
           essential: true
         });
       } else {
-        alert("Location not found in Sri Lanka.");
+        alert(t('locationNotFound'));
       }
     } catch (err) {
       console.error("Search error:", err);
@@ -109,13 +111,13 @@ function App() {
       popupNode.innerHTML = `
         <h3 style="margin:0; color:#000;">${report.category}</h3>
         <p style="margin:5px 0; color:#333;">${report.description}</p>
-        <button id="verify-${report.id}" style="background:#28a745; color:white; border:none; padding:8px; border-radius:4px; cursor:pointer;">Confirm ✅</button>
+        <button id="verify-${report.id}" style="background:#28a745; color:white; border:none; padding:8px; border-radius:4px; cursor:pointer;">${t('confirm')} ✅</button>
       `;
 
       popupNode.querySelector('button').addEventListener('click', async () => {
         const userId = session?.user?.id;
         if (!userId) {
-          alert("You must be logged in to verify.");
+          alert(t('mustBeLoggedIn'));
           return;
         }
         try {
@@ -128,7 +130,7 @@ function App() {
             fetchReports();
           } else {
             const data = await res.json();
-            alert(data.detail || "Verification failed.");
+            alert(data.detail || t('verificationFailed'));
           }
         } catch (err) {
           console.error("Verify error:", err);
@@ -138,7 +140,7 @@ function App() {
       const popup = new maplibregl.Popup({ offset: 25 }).setDOMContent(popupNode);
       new maplibregl.Marker({ color: markerColor }).setLngLat([report.lng, report.lat]).setPopup(popup).addTo(map.current);
     });
-  }, [reports, filter, session]);
+  }, [reports, filter, session, t]);
 
   const _handleDelete = async (id) => {
     try {
@@ -189,7 +191,7 @@ function App() {
   }}>
     <input 
       type="text" 
-      placeholder="Search city in Sri Lanka..." 
+      placeholder={t('searchPlaceholder')}
       style={{ 
         border: 'none', 
         outline: 'none', 
@@ -218,10 +220,30 @@ function App() {
 
       {/* SIDEBAR FILTER (With fixed colors from before) */}
       <div style={{ position: 'absolute', top: 20, right: 20, background: '#ffffff', color: '#000', padding: '15px', borderRadius: '12px', zIndex: 1000, boxShadow: '0 4px 15px rgba(0,0,0,0.3)', width: '180px' }}>
-        <h4 style={{ margin: '0 0 12px 0', borderBottom: '1px solid #ddd', paddingBottom: '8px' }}>Categories</h4>
-        {['All', 'Flood', 'Fuel', 'Traffic', 'Hazard'].map(cat => (
-          <label key={cat} style={{ display: 'block', marginBottom: '8px', cursor: 'pointer', fontSize: '14px' }}>
-            <input type="radio" name="filter" checked={filter === cat} onChange={() => setFilter(cat)} style={{ marginRight: '8px' }} /> {cat}
+        {/* Language Selector */}
+        <div style={{ marginBottom: '15px', paddingBottom: '12px', borderBottom: '1px solid #ddd' }}>
+          <label style={{ fontSize: '12px', color: '#666', marginBottom: '5px', display: 'block' }}>🌐 Language</label>
+          <select 
+            value={language} 
+            onChange={(e) => setLanguage(e.target.value)}
+            style={{ width: '100%', padding: '5px', borderRadius: '4px', border: '1px solid #ccc', cursor: 'pointer', fontSize: '13px' }}
+          >
+            <option value="en">English</option>
+            <option value="si">සිංහල</option>
+            <option value="ta">தமிழ்</option>
+          </select>
+        </div>
+        
+        <h4 style={{ margin: '0 0 12px 0', borderBottom: '1px solid #ddd', paddingBottom: '8px' }}>{t('categories')}</h4>
+        {[
+          { key: 'All', label: t('all') },
+          { key: 'Flood', label: t('flood') },
+          { key: 'Fuel', label: t('fuel') },
+          { key: 'Traffic', label: t('traffic') },
+          { key: 'Hazard', label: t('hazard') }
+        ].map(cat => (
+          <label key={cat.key} style={{ display: 'block', marginBottom: '8px', cursor: 'pointer', fontSize: '14px' }}>
+            <input type="radio" name="filter" checked={filter === cat.key} onChange={() => setFilter(cat.key)} style={{ marginRight: '8px' }} /> {cat.label}
           </label>
         ))}
       </div>
@@ -229,18 +251,18 @@ function App() {
       {/* SUBMISSION FORM */}
       {showForm && (
         <div style={{ position: 'absolute', top: 80, left: 20, background: '#ffffff', color: '#000', padding: '20px', borderRadius: '12px', zIndex: 1000, boxShadow: '0 4px 20px rgba(0,0,0,0.4)', width: '260px' }}>
-          <h3 style={{ marginTop: 0 }}>Report Issue</h3>
+          <h3 style={{ marginTop: 0 }}>{t('reportIssue')}</h3>
           <form onSubmit={handleSubmit}>
             <select required style={{ width: '100%', marginBottom: '10px', padding: '10px', background: '#fff', color: '#000' }} onChange={e => setFormData({ ...formData, category: e.target.value })}>
-              <option value="">Select Category</option>
-              <option value="Flood">Flood</option>
-              <option value="Fuel">Fuel</option>
-              <option value="Traffic">Traffic</option>
-              <option value="Hazard">Hazard</option>
+              <option value="">{t('selectCategory')}</option>
+              <option value="Flood">{t('flood')}</option>
+              <option value="Fuel">{t('fuel')}</option>
+              <option value="Traffic">{t('traffic')}</option>
+              <option value="Hazard">{t('hazard')}</option>
             </select>
-            <textarea placeholder="Describe..." required style={{ width: '100%', marginBottom: '10px', padding: '10px', height: '80px', background: '#fff', color: '#000' }} onChange={e => setFormData({ ...formData, description: e.target.value })} />
-            <button type="submit" style={{ background: '#007bff', color: 'white', border: 'none', padding: '12px', borderRadius: '6px', cursor: 'pointer', width: '100%', fontWeight: 'bold' }}>Submit</button>
-            <button type="button" onClick={() => setShowForm(false)} style={{ width: '100%', marginTop: '10px', border: 'none', background: 'none', cursor: 'pointer', color: '#dc3545' }}>Cancel</button>
+            <textarea placeholder={t('descriptionPlaceholder')} required style={{ width: '100%', marginBottom: '10px', padding: '10px', height: '80px', background: '#fff', color: '#000' }} onChange={e => setFormData({ ...formData, description: e.target.value })} />
+            <button type="submit" style={{ background: '#007bff', color: 'white', border: 'none', padding: '12px', borderRadius: '6px', cursor: 'pointer', width: '100%', fontWeight: 'bold' }}>{t('submit')}</button>
+            <button type="button" onClick={() => setShowForm(false)} style={{ width: '100%', marginTop: '10px', border: 'none', background: 'none', cursor: 'pointer', color: '#dc3545' }}>{t('cancel')}</button>
           </form>
         </div>
       )}
